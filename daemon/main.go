@@ -1,8 +1,8 @@
 package main
 
 import (
-	"fmt"
 	"log"
+	"os"
 	"sync"
 
 	"github.com/GitJournal/git-auto-sync/common"
@@ -28,7 +28,7 @@ func (d *Daemon) run() {
 	for _, repoPath := range config.Repos {
 		wg.Add(1)
 
-		fmt.Println("Monitoring", repoPath)
+		log.Println("Monitoring", repoPath)
 		go watchForChanges(&wg, repoPath)
 	}
 
@@ -41,6 +41,9 @@ func (d *Daemon) Stop(s service.Service) error {
 }
 
 func main() {
+	log.SetOutput(os.Stdout)
+	log.SetFlags(log.LstdFlags)
+
 	daemon := Daemon{}
 	autoSyncService, err := common.NewServiceWithDaemon(&daemon)
 	if err != nil {
