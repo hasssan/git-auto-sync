@@ -45,6 +45,11 @@ func Test_NoChanges(t *testing.T) {
 	assert.Equal(t, head.Hash(), plumbing.NewHash("28cc969d97ddb7640f5e1428bbc8f2947d1ffd57"))
 }
 
+func TestIsNothingToCommit(t *testing.T) {
+	assert.Assert(t, isNothingToCommit("On branch main\nnothing to commit, working tree clean\n"))
+	assert.Assert(t, !isNothingToCommit("fatal: unable to auto-detect email address"))
+}
+
 func HasHeadCommit(t *testing.T, repoPath string, hash string, msg string) {
 	r, err := git.PlainOpen(repoPath)
 	assert.NilError(t, err)

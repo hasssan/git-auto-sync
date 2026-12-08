@@ -70,49 +70,45 @@ func NewRepoConfig(repoPath string) (RepoConfig, error) {
 
 func WatchForChanges(cfg RepoConfig) error {
 	repoPath := cfg.RepoPath
-	var err error
 
-	err = AutoSync(cfg)
+	err := AutoSync(cfg)
 	if err != nil {
-		return tracerr.Wrap(err)
+		log.Printf("initial sync failed for %s: %v", repoPath, err)
 	}
 
 	notifyFilteredChannel := make(chan bool, 100)
 	pollTicker := time.NewTicker(cfg.PollInterval)
+	defer pollTicker.Stop()
 
 	// Filtered events
 	go func() {
 		notifier, err := NewAwakeNotifier()
 		if err != nil {
-			log.Fatalln(err)
+			log.Printf("unable to create awake notifier for %s: %v", repoPath, err)
+			return
 		}
 
 		err = notifier.Start(notifyFilteredChannel)
 		if err != nil {
-			log.Fatalln(err)
+			log.Printf("unable to start awake notifier for %s: %v", repoPath, err)
+			return
 		}
 
 		for {
 			select {
 			case <-notifyFilteredChannel:
-				// Wait 1 second
-				timer1 := time.NewTimer(cfg.FSLag)
-				done := make(chan bool)
-				go func() {
-					<-timer1.C
-					done <- true
-				}()
+				time.Sleep(cfg.FSLag)
 
 				err := AutoSync(cfg)
 				if err != nil {
-					log.Fatalln(err)
+					log.Printf("sync failed for %s: %v", repoPath, err)
 				}
 				continue
 
 			case <-pollTicker.C:
 				err := AutoSync(cfg)
 				if err != nil {
-					log.Fatalln(err)
+					log.Printf("sync failed for %s: %v", repoPath, err)
 				}
 			}
 		}
@@ -139,6 +135,10 @@ func WatchForChanges(cfg RepoConfig) error {
 			continue
 		}
 
-		notifyFilteredChannel <- true
+		select {
+		case notifyFilteredChannel <- true:
+		default:
+			// A sync is already queued. Coalesce rapid filesystem events.
+		}
 	}
 }

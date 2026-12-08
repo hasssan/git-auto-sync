@@ -76,6 +76,10 @@ func commit(repoConfig RepoConfig) error {
 	return nil
 }
 
+func isNothingToCommit(output string) bool {
+	return strings.Contains(strings.ToLower(output), "nothing to commit, working tree clean")
+}
+
 func GitCommand(repoConfig RepoConfig, args []string) (bytes.Buffer, error) {
 	repoPath := repoConfig.RepoPath
 
@@ -98,6 +102,10 @@ func GitCommand(repoConfig RepoConfig, args []string) (bytes.Buffer, error) {
 	}
 
 	if err != nil {
+		if len(args) > 0 && args[0] == "commit" && isNothingToCommit(outb.String()+errb.String()) {
+			return outb, nil
+		}
+
 		fullCmd := "git " + strings.Join(args, " ")
 		err := tracerr.Errorf("%w: Command: %s\nEnv: %s\nStdOut: %s\nStdErr: %s", err, fullCmd, statusCmd.Env, outb.String(), errb.String())
 		return outb, err
